@@ -1,5 +1,11 @@
 # 星尘战棋 Stardust Tactics
 
+[![make.fun arena](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
+[![live rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/garland0414/stardust-tactics/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
+[![live reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/garland0414/stardust-tactics/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
+
+Entered in [Make the best turn-based tactics game](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600) on make.fun.
+
 A complete, original turn-based tactics game that plays offline in a desktop
 browser from static files. No network requests, no dependencies.
 
