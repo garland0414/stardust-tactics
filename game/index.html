@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星尘战棋 Stardust Tactics · 回合制战术游戏</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(1000px 600px at 20% -10%,#2b3a67,#0b1120 60%);color:#e2e8f0;min-height:100vh}
+.wrap{max-width:1120px;margin:auto;padding:20px}h1{margin:0;font-size:34px;letter-spacing:.05em}h1 span{color:#fbbf24}
+.sub{color:#94a3b8;margin:6px 0 16px}
+.layout{display:grid;grid-template-columns:minmax(340px,660px) 1fr;gap:18px}@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.panel{background:rgba(15,23,42,.82);border:1px solid #334155;border-radius:18px;padding:16px;box-shadow:0 18px 50px #0009}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;position:relative}
+.cell{aspect-ratio:1;border-radius:10px;border:1px solid #ffffff14;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;transition:filter .15s,transform .15s;font-size:15px}
+.cell:hover{filter:brightness(1.3)}
+.t-plain{background:linear-gradient(145deg,#1d4e3a,#123524)}.t-plain.alt{background:linear-gradient(145deg,#22573f,#163d2a)}
+.t-forest{background:linear-gradient(145deg,#14532d,#052e16)}.t-hill{background:linear-gradient(145deg,#6b543a,#453522)}
+.t-water{background:linear-gradient(145deg,#155e75,#0c3a4d);cursor:not-allowed}
+.cell .terrain{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,3.4vw,28px);opacity:.55;pointer-events:none}
+.cell.move{outline:3px solid #38bdf8;outline-offset:-3px}.cell.move::after{content:"";width:26%;height:26%;border-radius:50%;background:#38bdf8aa;position:absolute}
+.cell.attack{outline:3px solid #fb7185;outline-offset:-3px}.cell.heal{outline:3px solid #4ade80;outline-offset:-3px}
+.cell.selected{outline:3px solid #facc15;outline-offset:-3px}
+.unit{text-align:center;line-height:1;pointer-events:none;position:relative;z-index:2}
+.token{width:clamp(34px,6.4vw,54px);height:clamp(34px,6.4vw,54px);margin:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,4vw,32px);border:2px solid #ffffffcc;box-shadow:0 4px 10px #000a}
+.player .token{background:radial-gradient(circle at 35% 30%,#60a5fa,#1d4ed8)}.enemy .token{background:radial-gradient(circle at 35% 30%,#f87171,#b91c1c)}
+.hpbar{height:6px;background:#000c;border-radius:99px;margin-top:3px;overflow:hidden}.hpfill{height:100%;background:#4ade80;transition:width .3s}.enemy .hpfill{background:#fb7185}
+.hptext{font-size:11px;background:#000a;border-radius:99px;padding:1px 6px;display:inline-block;margin-top:2px}
+.done{opacity:.45;filter:grayscale(.8)}
+.dmg{position:absolute;z-index:5;font-weight:900;color:#fde047;text-shadow:0 2px 4px #000;animation:rise 1s forwards;pointer-events:none;font-size:22px}
+@keyframes rise{to{transform:translateY(-34px);opacity:0}}
+button{background:#f59e0b;color:#111827;border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;margin:4px 4px 4px 0}
+button.secondary{background:#334155;color:#e2e8f0}button:disabled{opacity:.4;cursor:not-allowed}
+#status{font-size:21px;font-weight:800;color:#fde68a}
+#log{height:210px;overflow:auto;background:#020617;border-radius:12px;padding:12px;line-height:1.65;color:#cbd5e1;font-size:14px}
+.card{background:#1e293b;border-radius:12px;padding:10px;margin:8px 0}.small{color:#94a3b8;font-size:14px;line-height:1.6}
+.roster{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chip{background:#1e293b;border:1px solid #334155;border-radius:99px;padding:4px 10px;font-size:13px}
+.chip.dead{opacity:.35;text-decoration:line-through}.chip.turn{border-color:#facc15;color:#fde68a}
+#overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50}
+#overlay .box{background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:36px 48px;text-align:center}
+#overlay h2{font-size:40px;margin:0 0 8px}
+select{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;font-weight:700}
+</style></head><body><div class="wrap">
+<h1>星尘<span>战棋</span> <span style="font-size:18px;color:#94a3b8">Stardust Tactics</span></h1>
+<div class="sub">回合制战术游戏：地形、射程、集火与站位决定胜负。森林减伤、山丘增程、湖泊阻隔。完全离线运行。</div>
+<div class="layout"><section class="panel"><div id="board" aria-label="8乘8战术棋盘"></div>
+<div class="small" style="margin-top:10px">🌲森林：受击伤害-3　⛰️山丘：射程+1　🌊湖泊：不可通行</div></section>
+<aside class="panel"><div id="status"></div>
+<div class="roster" id="roster"></div>
+<p class="small">玩法：点击蓝方单位，蓝格为移动范围，红框敌人可攻击，绿框友军可治疗（牧师）。每单位每回合移动+行动各一次，点自己结束行动。消灭全部红方获胜。</p>
+<button id="endTurn">结束回合</button><button id="restart" class="secondary">重新开始</button>
+<select id="diff"><option value="0">简单</option><option value="1" selected>普通</option><option value="2">困难</option></select>
+<div id="selected" class="card">尚未选择单位</div><h3>战斗记录</h3><div id="log"></div></aside></div></div>
+<div id="overlay"><div class="box"><h2 id="ovTitle"></h2><p id="ovText" class="small"></p><button onclick="hideOverlay();reset()">再来一局</button></div></div>
+<script>
+const SIZE=8,$=id=>document.getElementById(id);
+const TERRAIN=[
+"........",
+".F....F.",
+"..^~~...",
+".F.~~.F.",
+"...~~...",
+".F....^.",
+"..^..F..",
+"........"].map(r=>r.split(""));
+let units,selected,round,phase,gameOver;
+function makeUnits(diff){const b=[0,2,5][diff];return[
+{id:1,side:'player',name:'骑士',icon:'♞',x:1,y:6,hp:36,max:36,move:3,range:1,atk:12},
+{id:2,side:'player',name:'弓手',icon:'➹',x:3,y:7,hp:24,max:24,move:3,range:3,atk:9},
+{id:3,side:'player',name:'法师',icon:'✦',x:5,y:7,hp:22,max:22,move:2,range:2,atk:13,splash:true},
+{id:4,side:'player',name:'牧师',icon:'✚',x:6,y:6,hp:24,max:24,move:3,range:2,atk:0,heal:12},
+{id:5,side:'enemy',name:'兽人',icon:'♟',x:1,y:1,hp:32+b,max:32+b,move:3,range:1,atk:10+b},
+{id:6,side:'enemy',name:'弩手',icon:'♜',x:3,y:0,hp:23+b,max:23+b,move:3,range:3,atk:8+b},
+{id:7,side:'enemy',name:'术士',icon:'♝',x:5,y:0,hp:24+b,max:24+b,move:2,range:2,atk:11+b,splash:true},
+{id:8,side:'enemy',name:'蛮兵',icon:'♠',x:6,y:1,hp:30+b,max:30+b,move:3,range:1,atk:11+b}]}
+function reset(){units=makeUnits(+$('diff').value);selected=null;round=1;phase='player';gameOver=false;$('log').innerHTML='';log('第1回合：蓝方行动。先点一个单位。');render()}
+function alive(u){return u.hp>0}function at(x,y){return units.find(u=>alive(u)&&u.x===x&&u.y===y)}
+function dist(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)}
+function rangeOf(u){return u.range+(TERRAIN[u.y][u.x]==='^'?1:0)}
+function moves(u){let seen=new Map([[u.x+','+u.y,0]]),q=[{x:u.x,y:u.y,d:0}],out=[];
+while(q.length){let c=q.shift();if(c.d===u.move)continue;
+for(let[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){let x=c.x+dx,y=c.y+dy,k=x+','+y;
+if(x<0||y<0||x>=SIZE||y>=SIZE||seen.has(k)||at(x,y)||TERRAIN[y][x]==='~')continue;
+seen.set(k,c.d+1);out.push({x,y});q.push({x,y,d:c.d+1})}}return out}
+function targets(u){return units.filter(v=>alive(v)&&v.side!==u.side&&dist(u,v)<=rangeOf(u))}
+function healTargets(u){return u.heal?units.filter(v=>alive(v)&&v.side===u.side&&v!==u&&v.hp<v.max&&dist(u,v)<=rangeOf(u)):[]}
+function log(s){$('log').innerHTML+='<div>'+s+'</div>';$('log').scrollTop=99999}
+function floatText(x,y,text,color){let b=$('board'),d=document.createElement('div');d.className='dmg';d.textContent=text;if(color)d.style.color=color;
+d.style.left=(x/SIZE*100+4)+'%';d.style.top=(y/SIZE*100)+'%';b.appendChild(d);setTimeout(()=>d.remove(),1000)}
+function render(){let b=$('board');b.querySelectorAll('.cell').forEach(c=>c.remove());
+let mv=selected&&!selected.moved?moves(selected):[],tg=selected?targets(selected):[],hg=selected?healTargets(selected):[];
+for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){let c=document.createElement('div'),t=TERRAIN[y][x];
+c.className='cell '+(t==='F'?'t-forest':t==='^'?'t-hill':t==='~'?'t-water':'t-plain'+((x+y)%2?' alt':''));
+if(mv.some(p=>p.x===x&&p.y===y))c.classList.add('move');
+let u=at(x,y);if(u&&tg.includes(u))c.classList.add('attack');if(u&&hg.includes(u))c.classList.add('heal');
+if(u&&selected===u)c.classList.add('selected');
+let glyph=t==='F'?'🌲':t==='^'?'⛰️':t==='~'?'🌊':'';
+c.innerHTML=(glyph?`<div class="terrain">${glyph}</div>`:'')+(u?`<div class="unit ${u.side} ${u.done?'done':''}"><div class="token">${u.icon}</div><div class="hpbar"><div class="hpfill" style="width:${u.hp/u.max*100}%"></div></div><span class="hptext">${u.name} ${u.hp}/${u.max}</span></div>`:'');
+c.onclick=()=>click(x,y);b.appendChild(c)}
+if(!gameOver)$('status').textContent=`第${round}回合 · ${phase==='player'?'蓝方行动':'红方行动'}`;
+$('roster').innerHTML=units.map(u=>`<span class="chip ${alive(u)?'':'dead'} ${selected===u?'turn':''}">${u.side==='player'?'🔵':'🔴'}${u.name} ${Math.max(u.hp,0)}</span>`).join('');
+$('selected').innerHTML=selected?`<b>${selected.name}</b>　生命 ${selected.hp}/${selected.max}　${selected.heal?'治疗 '+selected.heal:'攻击 '+selected.atk}　射程 ${rangeOf(selected)}　移动 ${selected.move}${selected.splash?'　溅射':''}<br><span class="small">${selected.moved?'已移动，可攻击红框敌人'+(selected.heal?'或治疗绿框友军':'')+'，或点自己结束行动。':'蓝格移动，红框敌人可直接攻击。'}</span>`:'尚未选择单位';
+$('endTurn').disabled=phase!=='player'||gameOver}
+function damage(a,d,base){let dmg=Math.max(1,base+Math.floor(Math.random()*5)-2-(TERRAIN[d.y][d.x]==='F'?3:0));
+d.hp=Math.max(0,d.hp-dmg);floatText(d.x,d.y,'-'+dmg);
+log(`${a.name}攻击${d.name}，造成${dmg}点伤害${TERRAIN[d.y][d.x]==='F'?'（森林减伤）':''}${d.hp?'':'，将其击倒'}。`);
+if(a.splash){units.filter(v=>alive(v)&&v.side!==a.side&&v!==d&&dist(v,d)===1).forEach(v=>{let s=Math.max(1,Math.floor(dmg/2));v.hp=Math.max(0,v.hp-s);floatText(v.x,v.y,'-'+s,'#fca5a5');log(`溅射波及${v.name}，造成${s}点伤害。`)})}}
+function finish(u){u.done=true;selected=null;check();
+if(!gameOver&&units.filter(v=>v.side==='player'&&alive(v)).every(v=>v.done))enemyTurn();render()}
+function click(x,y){if(phase!=='player'||gameOver)return;let u=at(x,y);
+if(selected&&u&&u.side==='enemy'&&targets(selected).includes(u)){damage(selected,u,selected.atk);finish(selected);return}
+if(selected&&u&&healTargets(selected).includes(u)){let h=Math.min(selected.heal,u.max-u.hp);u.hp+=h;floatText(u.x,u.y,'+'+h,'#4ade80');log(`牧师治疗${u.name}，恢复${h}点生命。`);finish(selected);return}
+if(selected&&u===selected){finish(selected);return}
+if(u&&u.side==='player'&&!u.done){selected=u;render();return}
+if(selected&&!selected.moved&&moves(selected).some(p=>p.x===x&&p.y===y)){selected.x=x;selected.y=y;selected.moved=true;
+log(`${selected.name}移动到(${x+1},${y+1})${TERRAIN[y][x]==='^'?'，占领山丘射程+1':TERRAIN[y][x]==='F'?'，进入森林获得掩护':''}。`);
+if(!targets(selected).length&&!healTargets(selected).length)finish(selected);else render()}}
+function check(){let p=units.some(u=>u.side==='player'&&alive(u)),e=units.some(u=>u.side==='enemy'&&alive(u));
+if(!p||!e){gameOver=true;$('status').textContent=e?'战败：蓝方全军覆没':'胜利：敌军已被消灭';log($('status').textContent);
+$('ovTitle').textContent=e?'💀 战败':'🏆 胜利';$('ovText').textContent=`共鏖战${round}回合。`;$('overlay').style.display='flex'}}
+function hideOverlay(){$('overlay').style.display='none'}
+function enemyTurn(){phase='enemy';selected=null;render();let foes=units.filter(u=>u.side==='enemy'&&alive(u)),i=0;
+function step(){if(gameOver)return;
+if(i>=foes.length){round++;phase='player';units.forEach(u=>{u.done=false;u.moved=false});log(`第${round}回合：蓝方行动。`);render();return}
+let e=foes[i++];if(!alive(e)){step();return}
+let players=units.filter(u=>u.side==='player'&&alive(u)).sort((a,b)=>dist(e,a)-dist(e,b)),target=players[0];
+if(target&&!targets(e).includes(target)){let options=moves(e).sort((a,b)=>(Math.abs(a.x-target.x)+Math.abs(a.y-target.y))-(Math.abs(b.x-target.x)+Math.abs(b.y-target.y)));
+if(options.length&&(Math.abs(options[0].x-target.x)+Math.abs(options[0].y-target.y))<dist(e,target)){e.x=options[0].x;e.y=options[0].y;log(`${e.name}向${target.name}逼近。`)}}
+let inRange=targets(e).sort((a,b)=>a.hp-b.hp)[0];if(inRange)damage(e,inRange,e.atk);
+check();render();setTimeout(step,700)}
+setTimeout(step,700)}
+$('endTurn').onclick=()=>{if(phase==='player'&&!gameOver){selected=null;enemyTurn()}};
+$('restart').onclick=()=>{hideOverlay();reset()};$('diff').onchange=reset;reset();
+/* deterministic scenes for screenshots: ?shot=1..4 */
+(function(){let s=new URLSearchParams(location.search).get('shot');if(!s)return;
+if(s==='2'){selected=units[1];log('弓手就绪：蓝格为移动范围。');render()}
+if(s==='3'){round=3;units[0].x=2;units[0].y=3;units[0].hp=27;units[1].x=3;units[1].y=4;units[2].x=4;units[2].y=4;units[2].hp=16;
+units[4].x=2;units[4].y=2;units[4].hp=18;units[5].x=4;units[5].y=2;units[6].x=5;units[6].y=3;units[6].hp=12;units[7].x=6;units[7].y=2;
+$('log').innerHTML='';log('第3回合：蓝方行动。');log('骑士攻击兽人，造成11点伤害。');log('法师攻击术士，溅射波及弩手。');log('弩手攻击法师，造成6点伤害。');
+selected=units[2];render()}
+if(s==='4'){round=6;units.forEach(u=>{if(u.side==='enemy')u.hp=0});units[0].hp=19;units[1].hp=15;units[2].hp=9;units[3].hp=24;
+$('log').innerHTML='';log('骑士攻击蛮兵，造成13点伤害，将其击倒。');check();render()}
+})();
+</script></body></html>
